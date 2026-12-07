@@ -19,8 +19,19 @@ jobs:
           # chave pública (a mesma que já está no config.js)
           SUPABASE_KEY: sb_publishable_vkjSDs_2XYpCM9c448Mv_w_SCEqnJtu
         run: |
-          curl -fsS --retry 3 --retry-delay 20 \
-            "$SUPABASE_URL/rest/v1/empreendimentos?select=id&limit=1" \
-            -H "apikey: $SUPABASE_KEY"
-          echo
-          echo "Supabase respondeu: projeto ativo."
+          # A consulta passa pelo banco. Sem login, o banco responde 401 (acesso negado pelo RLS),
+          # o que já conta como uso e mostra que o projeto está no ar.
+          # Projeto pausado ou fora do ar responde 5xx ou não responde: aí o job falha e o GitHub avisa.
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
+              "$SUPABASE_URL/rest/v1/empreendimentos?select=id&limit=1" \
+              -H "apikey: $SUPABASE_KEY" || echo 000)
+            echo "Tentativa $i: HTTP $code"
+            if [ "$code" -lt 500 ] && [ "$code" != "000" ]; then
+              echo "Supabase respondeu: projeto ativo."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "Supabase não respondeu. Verifique se o projeto foi pausado."
+          exit 1
