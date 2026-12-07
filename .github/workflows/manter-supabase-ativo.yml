@@ -1,0 +1,26 @@
+# Mantém o projeto Supabase (plano Free) ativo.
+# O Supabase pausa projetos gratuitos depois de 7 dias sem uso.
+# Este agendamento faz uma consulta leve ao banco a cada 3 dias.
+# Se a consulta falhar (projeto pausado ou fora do ar), o GitHub avisa por e-mail.
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: "17 12 */3 * *"   # a cada 3 dias, 09:17 de Brasília
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consulta leve ao banco
+        env:
+          SUPABASE_URL: https://ebojcleuctquzphzyepv.supabase.co
+          # chave pública (a mesma que já está no config.js)
+          SUPABASE_KEY: sb_publishable_vkjSDs_2XYpCM9c448Mv_w_SCEqnJtu
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 \
+            "$SUPABASE_URL/rest/v1/empreendimentos?select=id&limit=1" \
+            -H "apikey: $SUPABASE_KEY"
+          echo
+          echo "Supabase respondeu: projeto ativo."
